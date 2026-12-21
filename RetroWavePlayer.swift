@@ -243,7 +243,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
             artist.textColor = .darkGray
             cell!.addSubview(artist)
             cell!.identifier = identifier
-            cell!.tag = 0
             // Keep subviews in a predictable order: artwork, title, artist.
         }
         let url = tracks[row]
