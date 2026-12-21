@@ -9,7 +9,7 @@ let menu = NSMenu()
 let item = NSMenuItem()
 menu.addItem(item)
 let sub = NSMenu()
-sub.addItem(withTitle: "Quit RetroWave Player", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+sub.addItem(withTitle: "Quit Fallen Player", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 item.submenu = sub
 app.mainMenu = menu
 

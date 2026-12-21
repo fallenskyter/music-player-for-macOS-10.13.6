@@ -1,0 +1,15 @@
+name: Build app
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build.sh
+      - run: ditto -c -k --keepParent "Fallen Player.app" FallenPlayer-app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FallenPlayer
+          path: FallenPlayer-app.zip

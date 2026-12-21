@@ -56,11 +56,12 @@ class PixelTitle: NSView {
         "R": [30,17,17,30,20,18,17], "E": [31,16,16,30,16,16,31], "T": [31,4,4,4,4,4,4],
         "O": [14,17,17,17,17,17,14], "W": [17,17,17,21,21,27,17], "A": [14,17,17,31,17,17,17],
         "V": [17,17,17,17,17,10,4], "P": [30,17,17,30,16,16,16], "L": [16,16,16,16,16,16,31],
-        "Y": [17,17,10,4,4,4,4]]
+        "Y": [17,17,10,4,4,4,4], "F": [31,16,16,30,16,16,16],
+        "N": [17,25,21,19,17,17,17]]
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.setFill()
         let p: CGFloat = 3.5
-        for (n, ch) in "RETROWAVE PLAYER".enumerated() {
+        for (n, ch) in "FALLEN PLAYER".enumerated() {
             guard let rows = glyphs[ch] else { continue }
             for (y, bits) in rows.enumerated() {
                 for x in 0..<5 where bits & UInt8(16 >> x) != 0 {

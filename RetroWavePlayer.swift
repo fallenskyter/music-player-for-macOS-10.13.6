@@ -17,6 +17,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
     var token = 0
     var scrubbing = false
     var cache: [URL: Meta] = [:]
+    let musicFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Music", isDirectory: true)
+    var hidden = Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? [])
     var loading: Set<URL> = []
     let metaQueue = DispatchQueue(label: "meta", qos: .utility)
     var playing = false
@@ -43,10 +45,54 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
         let saved = UserDefaults.standard.stringArray(forKey: "playlist") ?? []
         tracks = saved.filter { FileManager.default.fileExists(atPath: $0) }.map { URL(fileURLWithPath: $0) }
         playlist.reloadData()
-        if !tracks.isEmpty { selectTrack(0, autoplay: false) }
+        scanFolder()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { return true }
+
+    // Новые файлы появляются, когда вы возвращаетесь в окно плеера.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if playlist != nil { scanFolder() }
+    }
+
+    func scanFolder() {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: musicFolder, withIntermediateDirectories: true, attributes: nil)
+        var found: [URL] = []
+        if let e = fm.enumerator(at: musicFolder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+            for case let file as URL in e where ["mp3", "m4a", "aac", "wav", "aiff", "aif"].contains(file.pathExtension.lowercased()) {
+                found.append(URL(fileURLWithPath: file.path))
+            }
+        }
+        found.sort { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        tracks = tracks.filter { fm.fileExists(atPath: $0.path) }
+        let known = Set(tracks.map { $0.path })
+        tracks += found.filter { !known.contains($0.path) && !hidden.contains($0.path) }
+        save()
+        playlist.reloadData()
+        if let url = currentURL, let i = tracks.index(of: url) {
+            currentIndex = i
+            playlist.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
+        } else if !tracks.isEmpty {
+            selectTrack(0, autoplay: false)
+        } else {
+            clearSelection()
+        }
+    }
+
+    func clearSelection() {
+        stop()
+        currentIndex = -1
+        currentURL = nil
+        currentFile = nil
+        duration = 0
+        titleText.stringValue = "Choose a track"
+        artistText.stringValue = "Добавьте песни в Документы/Music"
+        coverView.image = NSImage(named: NSImage.multipleDocumentsName)
+        timeText.stringValue = "00:00  /  00:00"
+    }
+
+    @objc func openFolder() { NSWorkspace.shared.open(musicFolder) }
 
     func applicationWillTerminate(_ notification: Notification) {
         ticker?.invalidate()
@@ -72,7 +118,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
         let frame = NSRect(x: 0, y: 0, width: 1080, height: 760)
         window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable],
                           backing: .buffered, defer: false)
-        window.title = "MUSIC2D — RetroWave Player"
+        window.title = "Fallen Player"
         window.center()
         window.isReleasedWhenClosed = false
 
@@ -94,6 +140,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
         let add = makeButton("＋ Add music", frame: NSRect(x: 830, y: 666, width: 150, height: 32),
                              target: self, action: #selector(addTracks))
         panel.addSubview(add)
+
+        panel.addSubview(makeButton("Music folder", frame: NSRect(x: 665, y: 666, width: 150, height: 32), target: self, action: #selector(openFolder)))
 
         // Left side: turntable, separate album artwork and transport.
         recordView = VinylView(frame: NSRect(x: 55, y: 300, width: 390, height: 330))
@@ -212,7 +260,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
         dialog.allowsMultipleSelection = true
         dialog.canChooseDirectories = false
         if dialog.runModal() == .OK {
-            for url in dialog.urls where !tracks.contains(url) { tracks.append(url) }
+            for url in dialog.urls {
+                hidden.remove(url.path)
+                if !tracks.contains(url) { tracks.append(url) }
+            }
+            UserDefaults.standard.set(Array(hidden), forKey: "hidden")
             playlist.reloadData()
             save()
             if currentIndex < 0 && !tracks.isEmpty { selectTrack(0, autoplay: false) }
@@ -359,6 +411,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
         guard row >= 0 && row < tracks.count else { return }
         let url = tracks.remove(at: row)
         cache[url] = nil
+        // Файл на диске не удаляется, но и сам в список не вернётся.
+        hidden.insert(url.path)
+        UserDefaults.standard.set(Array(hidden), forKey: "hidden")
         save()
         playlist.reloadData()
         if row == currentIndex {
